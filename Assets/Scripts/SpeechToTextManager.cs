@@ -10,6 +10,8 @@ public class SpeechToTextManager : MonoBehaviour
     private SpeechRecognizer recognizer;
     private bool isRecognizing = false;
     public NPCRequestManager npcRequestManager; // Reference to the NPCRequestManager
+    public TextManager textManager; // Reference to the TextManager
+    public GroupChatManager groupChatManager; // Reference to the GroupChatManager
 
     // Start is called before the first frame update
     void Start()
@@ -44,6 +46,8 @@ public class SpeechToTextManager : MonoBehaviour
     // 按錄音按鈕才呼叫
     public async void StartRecognition()
     {
+        Debug.Log("[STT] StartRecognition called");
+
         if (recognizer == null)
         {
             Debug.LogError("[STT] Recognizer is null. Did you forget to initialize?");
@@ -66,7 +70,10 @@ public class SpeechToTextManager : MonoBehaviour
             if (result.Reason == ResultReason.RecognizedSpeech)
             {
                 Debug.Log($"[STT] Recognized: {result.Text}");
-                npcRequestManager?.SendNPCRequest(result.Text);
+                textManager.UpdateText(result.Text); // Update the UI with recognized text
+                // npcRequestManager?.SendNPCRequest(result.Text);
+                if (groupChatManager != null) groupChatManager.SendChatMessage(result.Text);
+                else Debug.LogError("[STT] GroupChatManager reference is null. Cannot send message.");
             }
             else if (result.Reason == ResultReason.NoMatch)
             {
@@ -85,6 +92,7 @@ public class SpeechToTextManager : MonoBehaviour
         finally
         {
             isRecognizing = false;
+            Debug.Log("[STT] Recognition ended");
         }
     }
 

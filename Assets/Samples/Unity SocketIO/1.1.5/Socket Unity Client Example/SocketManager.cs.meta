@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: a553f5e671b344f84b9142c18ef7c27b
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - EventNameTxt: {instanceID: 0}
+  - DataTxt: {instanceID: 0}
+  - ReceivedText: {instanceID: 0}
+  - objectToSpin: {fileID: 9150373113444939545, guid: 5dca8c7efa9db4d4bbbf37cbfd71054b,
+      type: 3}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

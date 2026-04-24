@@ -1,23 +1,32 @@
 // GroupChatManager.cs — Manages group NPC conversation via SocketIO
 using UnityEngine;
-using SocketIOClient;  // from SocketIOUnity package
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
+using SocketIOClient;
 using System;
+using System.Text.Json.Serialization;
 
 public class GroupChatManager : MonoBehaviour
 {
     [Header("Backend Config")]
     public string backendUrl = "http://192.168.50.133:5050";
-    
-    private SocketIOUnity socket;
-    private string currentRoomId;
 
-    // Events other scripts can subscribe to
-    public event Action<string, string> OnUserMessage;      // (userName, message)
-    public event Action<string, string> OnNPCResponse;      // (npcRole, response)
-    public event Action<string> OnSystemMessage;             // (message)
-    public event Action<bool> OnNPCTyping;                   // (isTyping)
+    [Header("Room Config")]
+    public string fixedRoomId = "museum-room";
+    public string userName = "Player";
+
+    [Header("NPC Config")]
+    public string npc_role = "白起";
+    public string personality = "introvert";
+    public bool is_rag = true;
+
+    public TextToSpeech ttsManager;
+    public TextManager textManager;
+
+    private SocketIOUnity socket;
+
+    public event Action<string, string> OnUserMessage;
+    public event Action<string, string> OnNPCResponse;
+    public event Action<string> OnSystemMessage;
+    public event Action<bool> OnNPCTyping;
 
     void Start()
     {
@@ -32,83 +41,69 @@ public class GroupChatManager : MonoBehaviour
             Transport = SocketIOClient.Transport.TransportProtocol.WebSocket
         });
 
-        // Register event handlers matching your backend's socket_events.py
-        socket.On("connected", (response) =>
+        socket.OnConnected += (sender, args) =>
         {
-            Debug.Log("Connected to AI Backend");
+            Debug.Log("Connected to AI Backend — joining fixed room");
+            socket.EmitAsync("join", new
+            {
+                room_id = fixedRoomId,
+                user_name = userName,
+                npc_role,
+                lang = "zh-TW",
+                is_rag
+            });
+        };
+
+        socket.On("error", (response) =>
+        {
+            Debug.LogError($"[Socket] Server error: {response}");
         });
 
         socket.On("room_joined", (response) =>
         {
-            var data = response.GetValue<JObject>();
-            currentRoomId = data["room_id"]?.ToString();
-            Debug.Log($"Joined room: {currentRoomId}");
+            var data = response.GetValue<RoomJoinedData>();
+            Debug.Log($"Socket room joined: {data.RoomId}");
         });
 
         socket.OnUnityThread("user_message", (response) =>
         {
-            var data = response.GetValue<JObject>();
-            string userName = data["user_name"]?.ToString();
-            string message = data["message"]?.ToString();
-            OnUserMessage?.Invoke(userName, message);
+            var data = response.GetValue<UserMessageData>();
+            OnUserMessage?.Invoke(data.UserName, data.Message);
         });
 
         socket.OnUnityThread("npc_response", (response) =>
         {
-            var data = response.GetValue<JObject>();
-            string npcRole = data["npc_role"]?.ToString();
-            string npcMessage = data["response"]?.ToString();
+            var data = response.GetValue<NpcResponseData>();
             OnNPCTyping?.Invoke(false);
-            OnNPCResponse?.Invoke(npcRole, npcMessage);
+            OnNPCResponse?.Invoke(data.NpcRole, data.Response);
+            if (textManager != null) textManager.UpdateText(data.Response);
+            if (ttsManager != null) ttsManager.ConvertTextToSpeech(data.Response);
         });
 
         socket.OnUnityThread("npc_typing", (response) =>
         {
             OnNPCTyping?.Invoke(true);
+            if (textManager != null) textManager.UpdateText("NPC typing...");
         });
 
         socket.OnUnityThread("system_message", (response) =>
         {
-            var data = response.GetValue<JObject>();
-            string msg = data["message"]?.ToString();
-            OnSystemMessage?.Invoke(msg);
+            var data = response.GetValue<SystemMessageData>();
+            OnSystemMessage?.Invoke(data.Message);
         });
 
         socket.ConnectAsync();
     }
 
-    /// <summary>
-    /// Join a chat room. Call this when players enter a PUN2 room.
-    /// Use the Photon Room name as room_id to link them together.
-    /// </summary>
-    public void JoinChatRoom(string roomId, string userName, 
-        string npcRole = "博物館導覽員", string lang = "zh-TW")
+    public void SendChatMessage(string message)
     {
-        socket.EmitAsync("join", new
-        {
-            room_id = roomId,
-            user_name = userName,
-            npc_role = npcRole,
-            lang = lang,
-            is_rag = true
-        });
-    }
-
-    /// <summary>
-    /// Send a message to the NPC in the current room.
-    /// </summary>
-    public void SendMessage(string message)
-    {
-        socket.EmitAsync("send_message", new
-        {
-            message = message
-        });
+        Debug.Log($"Sending chat message: {message}");
+        socket.EmitAsync("send_chat_message", new { message });
     }
 
     public void LeaveRoom()
     {
         socket.EmitAsync("leave");
-        currentRoomId = null;
     }
 
     void OnDestroy()
@@ -121,26 +116,22 @@ public class GroupChatManager : MonoBehaviour
     {
         if (pause)
         {
-            // Disconnect when app is paused to save resources
             socket?.DisconnectAsync();
-            Debug.Log("Socket disconnected due to application pause");
         }
-        else
+        else if (socket != null && !socket.Connected)
         {
-            // Reconnect when app resumes
-            if (socket != null && !socket.Connected)
-            {
-                socket.ConnectAsync();
-                Debug.Log("Socket reconnecting after application resume");
-            }
+            socket.ConnectAsync();
         }
     }
 
     void OnApplicationQuit()
     {
-        // Ensure proper cleanup before application exits
         socket?.DisconnectAsync();
         socket?.Dispose();
-        Debug.Log("Socket cleaned up on application quit");
     }
+
+    private class RoomJoinedData { [JsonPropertyName("room_id")] public string RoomId { get; set; } }
+    private class UserMessageData { [JsonPropertyName("user_name")] public string UserName { get; set; } [JsonPropertyName("message")] public string Message { get; set; } }
+    private class NpcResponseData { [JsonPropertyName("npc_role")] public string NpcRole { get; set; } [JsonPropertyName("response")] public string Response { get; set; } }
+    private class SystemMessageData { [JsonPropertyName("message")] public string Message { get; set; } }
 }

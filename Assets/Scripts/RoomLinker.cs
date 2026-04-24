@@ -1,4 +1,4 @@
-// RoomLinker.cs — Bridges PUN2 room lifecycle with AI Backend chat rooms
+// RoomLinker.cs — Auto-joins a single fixed PUN room for all players
 using Photon.Pun;
 using Photon.Realtime;
 using UnityEngine;
@@ -6,22 +6,16 @@ using UnityEngine;
 public class RoomLinker : MonoBehaviourPunCallbacks
 {
     public GroupChatManager chatManager;
+    public string fixedRoomName = "MRMuseum";
+
+    public override void OnConnectedToMaster()
+    {
+        PhotonNetwork.JoinOrCreateRoom(fixedRoomName, new RoomOptions { MaxPlayers = 20 }, TypedLobby.Default);
+    }
 
     public override void OnJoinedRoom()
     {
-        // Use the Photon room name as the AI backend room_id
-        string roomId = PhotonNetwork.CurrentRoom.Name;
-        string userName = PhotonNetwork.NickName;
-        
-        // Determine NPC role from room properties (set during room creation)
-        string npcRole = "博物館導覽員";
-        if (PhotonNetwork.CurrentRoom.CustomProperties.TryGetValue("npc_role", out object role))
-        {
-            npcRole = role.ToString();
-        }
-
-        chatManager.JoinChatRoom(roomId, userName, npcRole);
-        Debug.Log($"PUN2 + AI Backend room linked: {roomId}");
+        Debug.Log($"Joined PUN room: {PhotonNetwork.CurrentRoom.Name}");
     }
 
     public override void OnLeftRoom()
