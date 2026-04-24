@@ -6,11 +6,16 @@ using TMPro;
 
 public class TextManager : MonoBehaviour
 {
+    public static TextManager instance;
     public TMP_Text _text;
     // Start is called before the first frame update
+    void Awake()
+    {
+        instance = this;
+    }
     void Start()
     {
-        _text.text = "Waiting for response...";
+        _text.text = "Waiting for input...";
     }
 
     // Update is called once per frame

@@ -142,10 +142,6 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 488982b3729e3524880a7e1a64c54642,
         type: 3}
       insertIndex: -1
-      addedObject: {fileID: 2555739868396120887}
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 488982b3729e3524880a7e1a64c54642,
-        type: 3}
-      insertIndex: -1
       addedObject: {fileID: 5783476233925458535}
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 488982b3729e3524880a7e1a64c54642,
         type: 3}
@@ -175,6 +171,14 @@ PrefabInstance:
         type: 3}
       insertIndex: -1
       addedObject: {fileID: 4028069633155079502}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 488982b3729e3524880a7e1a64c54642,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7419906895000365665}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 488982b3729e3524880a7e1a64c54642,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 394761056655780491}
   m_SourcePrefab: {fileID: 100100000, guid: 488982b3729e3524880a7e1a64c54642, type: 3}
 --- !u!1 &7324512787790910853 stripped
 GameObject:
@@ -281,18 +285,6 @@ MeshRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!114 &2555739868396120887
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7324512787790910853}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 29dbd8667bf0ad942a11309964cf5e2a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
 --- !u!114 &5783476233925458535
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -309,7 +301,7 @@ MonoBehaviour:
   Group: 0
   prefixField: -1
   Synchronization: 3
-  OwnershipTransfer: 0
+  OwnershipTransfer: 1
   observableSearch: 2
   ObservedComponents:
   - {fileID: 8640050639765100836}
@@ -439,6 +431,59 @@ MonoBehaviour:
   onHoverExited:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &7419906895000365665
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7324512787790910853}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 24ded39e0e7f3264d950da0deb3fca5c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  aoiName: Extrovert Exhibit
+--- !u!114 &394761056655780491
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7324512787790910853}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e1e6657bab90ac149872e5361b42ea62, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  selectAction:
+    id: 0
+    description: None
+    axisConstraint: 0
+  voiceSelect: []
+  dwellTimeInSec: 0.8
+  onLookAtStart:
+    m_PersistentCalls:
+      m_Calls: []
+  whileLookingAtTarget:
+    m_PersistentCalls:
+      m_Calls: []
+  onLookAway:
+    m_PersistentCalls:
+      m_Calls: []
+  onDwell:
+    m_PersistentCalls:
+      m_Calls: []
+  onSelected:
+    m_PersistentCalls:
+      m_Calls: []
+  onTapDown:
+    m_PersistentCalls:
+      m_Calls: []
+  onTapUp:
+    m_PersistentCalls:
+      m_Calls: []
+  eyeCursorSnapToTargetCenter: 0
 --- !u!4 &7993384930369670975 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 488982b3729e3524880a7e1a64c54642,

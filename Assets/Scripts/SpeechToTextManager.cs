@@ -9,9 +9,7 @@ public class SpeechToTextManager : MonoBehaviour
     private string region = "eastasia";
     private SpeechRecognizer recognizer;
     private bool isRecognizing = false;
-    public NPCRequestManager npcRequestManager; // Reference to the NPCRequestManager
-    public TextManager textManager; // Reference to the TextManager
-    public GroupChatManager groupChatManager; // Reference to the GroupChatManager
+    public TextManager textManager; // optional — shows recognized speech in UI
 
     // Start is called before the first frame update
     void Start()
@@ -46,6 +44,10 @@ public class SpeechToTextManager : MonoBehaviour
     // 按錄音按鈕才呼叫
     public async void StartRecognition()
     {
+        // Join the NPC room if not already in it
+        var npcChat = GetComponent<NPCChat>();
+        if (npcChat != null) npcChat.StartChat();
+
         Debug.Log("[STT] StartRecognition called");
 
         if (recognizer == null)
@@ -70,10 +72,9 @@ public class SpeechToTextManager : MonoBehaviour
             if (result.Reason == ResultReason.RecognizedSpeech)
             {
                 Debug.Log($"[STT] Recognized: {result.Text}");
-                textManager.UpdateText(result.Text); // Update the UI with recognized text
-                // npcRequestManager?.SendNPCRequest(result.Text);
-                if (groupChatManager != null) groupChatManager.SendChatMessage(result.Text);
-                else Debug.LogError("[STT] GroupChatManager reference is null. Cannot send message.");
+                if (textManager != null) textManager.UpdateText(result.Text);
+                if (GroupChatManager.Instance != null) GroupChatManager.Instance.SendChatMessage(result.Text);
+                else Debug.LogError("[STT] GroupChatManager instance not found.");
             }
             else if (result.Reason == ResultReason.NoMatch)
             {

@@ -8,7 +8,6 @@ namespace MRTK.Tutorials.MultiUserCapabilities
     {
         public static PhotonLobby Lobby;
 
-        private int roomNumber = 1;
         private int userIdCount;
 
         private void Awake()
@@ -39,35 +38,7 @@ namespace MRTK.Tutorials.MultiUserCapabilities
             PhotonNetwork.AuthValues.UserId = randomUserId.ToString();
             userIdCount++;
             PhotonNetwork.NickName = PhotonNetwork.AuthValues.UserId;
-            PhotonNetwork.JoinRandomRoom();
-        }
-
-        public override void OnJoinedRoom()
-        {
-            base.OnJoinedRoom();
-
-            Debug.Log("\nPhotonLobby.OnJoinedRoom()");
-            Debug.Log("Current room name: " + PhotonNetwork.CurrentRoom.Name);
-            Debug.Log("Other players in room: " + PhotonNetwork.CountOfPlayersInRooms);
-            Debug.Log("Total players in room: " + (PhotonNetwork.CountOfPlayersInRooms + 1));
-        }
-
-        public override void OnJoinRandomFailed(short returnCode, string message)
-        {
-            CreateRoom();
-        }
-
-        public override void OnCreateRoomFailed(short returnCode, string message)
-        {
-            Debug.Log("\nPhotonLobby.OnCreateRoomFailed()");
-            Debug.LogError("Creating Room Failed");
-            CreateRoom();
-        }
-
-        public override void OnCreatedRoom()
-        {
-            base.OnCreatedRoom();
-            roomNumber++;
+            // Room joining is handled by RoomLinker
         }
 
         public void OnCancelButtonClicked()
@@ -81,10 +52,6 @@ namespace MRTK.Tutorials.MultiUserCapabilities
             Lobby = this;
         }
 
-        private void CreateRoom()
-        {
-            var roomOptions = new RoomOptions {IsVisible = true, IsOpen = true, MaxPlayers = 10};
-            PhotonNetwork.CreateRoom("Room" + Random.Range(1, 3000), roomOptions);
-        }
+
     }
 }

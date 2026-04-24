@@ -16,10 +16,12 @@ public class RoomLinker : MonoBehaviourPunCallbacks
     public override void OnJoinedRoom()
     {
         Debug.Log($"Joined PUN room: {PhotonNetwork.CurrentRoom.Name}");
+        chatManager?.OnPhotonRoomJoined();
     }
 
     public override void OnLeftRoom()
     {
-        chatManager.LeaveRoom();
+        chatManager?.OnPhotonRoomLeft();
+        chatManager.EndChat();
     }
 }
