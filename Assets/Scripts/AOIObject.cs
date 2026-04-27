@@ -1,3 +1,4 @@
+using System;
 using Microsoft.MixedReality.Toolkit;
 using Microsoft.MixedReality.Toolkit.Input;
 using UnityEngine;
@@ -11,6 +12,7 @@ public class AOIObject : MonoBehaviour
     private float fixationThreshold = 0.2f; // 200ms
 
     private EyeTrackingTarget eyeTarget;
+    // public TextManager textManager;
 
     void Start()
     {
@@ -58,11 +60,12 @@ public class AOIObject : MonoBehaviour
         enterTime = Time.time;
 
         Debug.Log($"[AOIObject] Gaze ENTER '{aoiName}' | origin={GazeOrigin():F2} dir={GazeDirection():F2}");
-    
+        // textManager?.UpdateText($"Gaze Enter: {aoiName}");
+
         if (LoggingManager.Instance != null)
             LoggingManager.Instance.LogEvent(new AOILogEvent
             {
-                timestamp = Time.time,
+                timestamp = DateTime.Now,
                 event_type = "gaze_enter",
                 aoi_name = aoiName,
                 gaze_origin = GazeOrigin(),
@@ -77,11 +80,12 @@ public class AOIObject : MonoBehaviour
         Vector3 direction = GazeDirection();
 
         Debug.Log($"[AOIObject] Gaze EXIT '{aoiName}' | duration={duration:F2}s");
-    
+        // textManager?.UpdateText($"Gaze Exit: {aoiName}");
+
         if (LoggingManager.Instance != null)
             LoggingManager.Instance.LogEvent(new AOILogEvent
             {
-                timestamp = Time.time,
+                timestamp = DateTime.Now,
                 event_type = "gaze_exit",
                 aoi_name = aoiName,
                 duration = duration,
@@ -96,7 +100,7 @@ public class AOIObject : MonoBehaviour
             if (LoggingManager.Instance != null)
                 LoggingManager.Instance.LogEvent(new AOILogEvent
                 {
-                    timestamp = Time.time,
+                    timestamp = DateTime.Now,
                     event_type = "fixation",
                     aoi_name = aoiName,
                     duration = duration,

@@ -1,5 +1,5 @@
-using System.Collections;
-using System.Collections.Generic;
+using System;
+using System.Collections.Concurrent;
 using Microsoft.CognitiveServices.Speech;
 using UnityEngine;
 
@@ -9,12 +9,20 @@ public class SpeechToTextManager : MonoBehaviour
     private string region = "eastasia";
     private SpeechRecognizer recognizer;
     private bool isRecognizing = false;
-    public TextManager textManager; // optional — shows recognized speech in UI
+    public TextManager textManager;
 
-    // Start is called before the first frame update
+    private readonly ConcurrentQueue<Action> _mainThreadQueue = new();
+    private string _accumulatedText = "";
+
     void Start()
     {
         InitializeRecognizer();
+    }
+
+    void Update()
+    {
+        while (_mainThreadQueue.TryDequeue(out var action))
+            action();
     }
 
     private void InitializeRecognizer()
@@ -23,93 +31,106 @@ public class SpeechToTextManager : MonoBehaviour
             recognizer.Dispose();
 
         var config = SpeechConfig.FromSubscription(subscriptionKey, region);
-
-        // 使用統一語言變數
         string lang = string.IsNullOrEmpty(LanguageState.SpeechLang) ? "en-US" : LanguageState.SpeechLang;
         config.SpeechRecognitionLanguage = lang;
 
         recognizer = new SpeechRecognizer(config);
-
         Debug.Log($"[STT] Recognizer initialized with language: {lang}");
     }
 
-    // 語言切換
     public void SetLanguage(string newLanguage)
     {
         LanguageState.SpeechLang = newLanguage;
-        InitializeRecognizer(); // 重新初始化 recognizer
+        InitializeRecognizer();
         Debug.Log($"[STT] Language switched to: {newLanguage}");
     }
 
-    // 按錄音按鈕才呼叫
-    public async void StartRecognition()
+    // 按鈕統一呼叫此方法：第一下開始，第二下停止並發送
+    public void ToggleRecognition()
     {
-        // Join the NPC room if not already in it
+        if (isRecognizing) StopAndSend();
+        else StartRecognition();
+    }
+
+    private async void StartRecognition()
+    {
         var npcChat = GetComponent<NPCChat>();
         if (npcChat != null) npcChat.StartChat();
 
-        Debug.Log("[STT] StartRecognition called");
-
         if (recognizer == null)
         {
-            Debug.LogError("[STT] Recognizer is null. Did you forget to initialize?");
+            Debug.LogError("[STT] Recognizer is null.");
             return;
         }
 
-        if (isRecognizing)
-        {
-            Debug.LogWarning("[STT] Recognition already running.");
-            return;
-        }
+        _accumulatedText = "";
+        recognizer.Recognizing += OnRecognizing;
+        recognizer.Recognized  += OnRecognized;
+        recognizer.Canceled    += OnCanceled;
 
         isRecognizing = true;
-        Debug.Log("[STT] StartRecognition called");
+        await recognizer.StartContinuousRecognitionAsync();
+        Debug.Log("[STT] Continuous recognition started");
+    }
 
-        try
-        {
-            var result = await recognizer.RecognizeOnceAsync();
+    private async void StopAndSend()
+    {
+        await recognizer.StopContinuousRecognitionAsync();
 
-            if (result.Reason == ResultReason.RecognizedSpeech)
-            {
-                Debug.Log($"[STT] Recognized: {result.Text}");
-                if (textManager != null) textManager.UpdateText(result.Text);
-                if (GroupChatManager.Instance != null) GroupChatManager.Instance.SendChatMessage(result.Text);
-                else Debug.LogError("[STT] GroupChatManager instance not found.");
-            }
-            else if (result.Reason == ResultReason.NoMatch)
-            {
-                Debug.Log("[STT] No speech could be recognized.");
-            }
-            else if (result.Reason == ResultReason.Canceled)
-            {
-                var cancellation = CancellationDetails.FromResult(result);
-                Debug.LogError($"[STT] CANCELED: Reason={cancellation.Reason}, ErrorDetails={cancellation.ErrorDetails}");
-            }
-        }
-        catch (System.Exception ex)
+        recognizer.Recognizing -= OnRecognizing;
+        recognizer.Recognized  -= OnRecognized;
+        recognizer.Canceled    -= OnCanceled;
+
+        isRecognizing = false;
+        Debug.Log("[STT] Continuous recognition stopped");
+
+        string finalText = _accumulatedText.Trim();
+        _accumulatedText = "";
+
+        if (string.IsNullOrEmpty(finalText)) return;
+
+        if (textManager != null) textManager.UpdateText(finalText);
+        if (GroupChatManager.Instance != null) GroupChatManager.Instance.SendChatMessage(finalText);
+        else Debug.LogError("[STT] GroupChatManager instance not found.");
+    }
+
+    // 邊說邊觸發，顯示 已確定文字 + 目前 partial
+    private void OnRecognizing(object sender, SpeechRecognitionEventArgs e)
+    {
+        if (e.Result.Reason != ResultReason.RecognizingSpeech) return;
+        string display = _accumulatedText + e.Result.Text;
+        _mainThreadQueue.Enqueue(() =>
         {
-            Debug.LogError($"[STT] Recognition failed: {ex}");
-        }
-        finally
+            if (textManager != null) textManager.UpdateText(display);
+        });
+    }
+
+    // 一段說完，累積進 _accumulatedText，不立即發送
+    private void OnRecognized(object sender, SpeechRecognitionEventArgs e)
+    {
+        if (e.Result.Reason == ResultReason.RecognizedSpeech)
         {
-            isRecognizing = false;
-            Debug.Log("[STT] Recognition ended");
+            _accumulatedText += e.Result.Text;
+            Debug.Log($"[STT] Segment recognized: {e.Result.Text}");
         }
+        else if (e.Result.Reason == ResultReason.NoMatch)
+        {
+            Debug.Log("[STT] No match.");
+        }
+    }
+
+    private void OnCanceled(object sender, SpeechRecognitionCanceledEventArgs e)
+    {
+        Debug.LogError($"[STT] CANCELED: {e.Reason}, {e.ErrorDetails}");
     }
 
     void OnDestroy()
     {
         if (recognizer != null)
         {
-            // 如果正在辨識，先停止 / 等待辨識完成再 Dispose
             if (isRecognizing)
-            {
-                recognizer.RecognizeOnceAsync().ContinueWith(_ => recognizer.Dispose());
-            }
-            else
-            {
-                recognizer.Dispose();
-            }
+                recognizer.StopContinuousRecognitionAsync().Wait();
+            recognizer.Dispose();
         }
     }
 }

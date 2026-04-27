@@ -17,6 +17,9 @@ EditorBuildSettings:
   - enabled: 0
     path: Assets/Samples/Mixed Reality Toolkit Examples/2.7.2/Demos - EyeTracking/Scenes/EyeTrackingDemo-02-TargetSelection.unity
     guid: 55643f7e4eceb734784192b162f565e0
+  - enabled: 0
+    path: Assets/Scenes/PracticeScene.unity
+    guid: 8c0835c79e3cb314f93e5613d3ff50fc
   m_configObjects:
     UnityEditor.XR.ARCore.ARCoreSettings: {fileID: 11400000, guid: e1e1a5017d66e084a83b5eb93096b6ab,
       type: 2}

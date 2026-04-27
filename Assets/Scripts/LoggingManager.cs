@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System;
 using UnityEngine;
 
 public class LoggingManager : MonoBehaviour
@@ -9,6 +10,7 @@ public class LoggingManager : MonoBehaviour
 
     private List<AOILogEvent> buffer = new List<AOILogEvent>();
     private string sessionId;
+    private string fileGuid;
     private string logPath;
     private bool headerWritten = false;
 
@@ -26,15 +28,16 @@ public class LoggingManager : MonoBehaviour
         }
         Instance = this;
         DontDestroyOnLoad(gameObject);
-
-        ParticipantManager.OnParticipantSelected += InitSession;
     }
 
-    private void InitSession()
+    // Set the session id externally and use it directly as the filename.
+    // A GUID is generated per session file to avoid filename collisions.
+    public void SetSessionId(string id)
     {
-        ParticipantManager.OnParticipantSelected -= InitSession;
-        sessionId = ParticipantManager.Instance.ParticipantId;
-        logPath = Path.Combine(Application.persistentDataPath, $"log_{sessionId}.csv");
+        sessionId = id;
+        fileGuid = Guid.NewGuid().ToString("N");
+        headerWritten = false;
+        logPath = Path.Combine(Application.persistentDataPath, $"{sessionId}_{fileGuid}.csv");
         Debug.Log("[LoggingManager] Log path: " + logPath);
     }
 
@@ -44,7 +47,7 @@ public class LoggingManager : MonoBehaviour
         e.session_id = sessionId;
         buffer.Add(e);
 
-        if (buffer.Count >= 20)
+        if (buffer.Count >= 5)
             Flush();
     }
 
@@ -63,7 +66,7 @@ public class LoggingManager : MonoBehaviour
         foreach (var e in buffer)
         {
             sb.AppendLine(
-                $"{e.session_id},{e.timestamp:F4},{e.event_type},{e.aoi_name},{e.duration:F4}," +
+                $"{e.session_id},{e.timestamp:yyyy-MM-dd HH:mm:ss.fff},{e.event_type},{e.aoi_name},{e.duration:F4}," +
                 $"{e.gaze_origin.x:F4},{e.gaze_origin.y:F4},{e.gaze_origin.z:F4}," +
                 $"{e.gaze_direction.x:F4},{e.gaze_direction.y:F4},{e.gaze_direction.z:F4}"
             );

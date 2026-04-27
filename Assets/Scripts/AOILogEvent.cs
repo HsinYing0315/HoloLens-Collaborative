@@ -1,10 +1,11 @@
+using System;
 using UnityEngine;
 
 [System.Serializable]
 public class AOILogEvent
 {
     public string session_id;
-    public double timestamp;
+    public DateTime timestamp;
     public string event_type;
     public string aoi_name;
     public float duration;

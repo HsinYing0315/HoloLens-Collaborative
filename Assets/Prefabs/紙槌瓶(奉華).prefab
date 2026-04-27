@@ -417,7 +417,8 @@ MonoBehaviour:
   rotateLerpTime: 0.001
   scaleLerpTime: 0.001
   enableConstraints: 1
-  constraintsManager: {fileID: 950565805862368141}
+  constraintsManager: {fileID: 7014155674117372006, guid: 1cb18e80e1fd63349862a423356b3d3a,
+    type: 3}
   elasticsManager: {fileID: 0}
   onManipulationStarted:
     m_PersistentCalls:

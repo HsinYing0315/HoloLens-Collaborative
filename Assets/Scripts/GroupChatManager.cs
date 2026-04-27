@@ -7,22 +7,23 @@ using Photon.Pun;
 using Photon.Realtime;
 using ExitGames.Client.Photon;
 using System.IO;
-using System.Text;
 
 public class GroupChatManager : MonoBehaviour, IOnEventCallback
 {
     public static GroupChatManager Instance { get; private set; }
 
     [Header("Backend Config")]
-    public string backendUrl = "http://192.168.50.133:5050";
+    public string backendUrl = "http://192.168.50.94:5050";
 
     [Header("Player Config")]
-    public string userName = "Player";
+    private string userName;
 
     private SocketIOUnity socket;
     private bool isInRoom = false;
     private bool isPhotonRoomReady = false;
     private string currentNpcRole = "";
+    private bool isLastSender = false;
+    private readonly Queue<string> pendingUserMessages = new Queue<string>();
 
     private const byte NPC_RESPONSE_EVENT = 42;
     private const byte NPC_TYPING_EVENT = 43;
@@ -32,6 +33,7 @@ public class GroupChatManager : MonoBehaviour, IOnEventCallback
 
     // Chat history storage
     private List<ChatMessage> chatHistory = new List<ChatMessage>();
+    private string chatLogPath;
 
     public event Action<string, string> OnUserMessage;
     public event Action<string, string> OnNPCResponse;
@@ -48,7 +50,10 @@ public class GroupChatManager : MonoBehaviour, IOnEventCallback
         else
         {
             Destroy(gameObject);
+            return;
         }
+
+        userName = "User_" + Guid.NewGuid().ToString("N").Substring(0, 6).ToUpper();
     }
 
     void OnEnable() => PhotonNetwork.AddCallbackTarget(this);
@@ -57,6 +62,25 @@ public class GroupChatManager : MonoBehaviour, IOnEventCallback
     void Start()
     {
         InitializeSocket();
+        // Ensure logging has a session id at app/startup so gaze events are recorded
+        try
+        {
+            if (LoggingManager.Instance != null)
+            {
+                string sessionId = $"user_{userName}_{DateTime.Now:yyyyMMdd_HHmmss}";
+                LoggingManager.Instance.SetSessionId(sessionId);
+                chatLogPath = Path.Combine(Application.persistentDataPath, $"chat_history_{sessionId}.json");
+                Debug.Log($"[GroupChatManager] Logging session set: {sessionId}");
+            }
+            else
+            {
+                Debug.LogWarning("[GroupChatManager] LoggingManager.Instance is null; session ID not set.");
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"[GroupChatManager] Failed to set logging session id: {ex.Message}");
+        }
     }
 
     void InitializeSocket()
@@ -82,12 +106,14 @@ public class GroupChatManager : MonoBehaviour, IOnEventCallback
             var data = response.GetValue<RoomJoinedData>();
             isInRoom = true;
             Debug.Log($"[GroupChatManager] Joined room: {data.RoomId}");
+            FlushPendingUserMessages();
         });
 
         socket.On("room_left", (response) =>
         {
             isInRoom = false;
             Debug.Log("[GroupChatManager] Left room");
+            pendingUserMessages.Clear();
         });
 
         socket.OnUnityThread("user_message", (response) =>
@@ -101,6 +127,7 @@ public class GroupChatManager : MonoBehaviour, IOnEventCallback
         {
             var data = response.GetValue<NpcResponseData>();
             chatHistory.Add(new ChatMessage { Timestamp = DateTime.Now, Type = "npc", Sender = data.NpcRole, Message = data.Response });
+            SaveChatHistory();
             RaiseOrApplyNPCResponse(data.NpcRole, data.Response);
         });
 
@@ -134,6 +161,8 @@ public class GroupChatManager : MonoBehaviour, IOnEventCallback
 
     private void FlushPendingPhotonEvents()
     {
+        if (!isLastSender) return;
+
         while (pendingNpcResponseEvents.Count > 0)
         {
             var content = pendingNpcResponseEvents.Dequeue();
@@ -151,14 +180,34 @@ public class GroupChatManager : MonoBehaviour, IOnEventCallback
         }
     }
 
+    private void FlushPendingUserMessages()
+    {
+        while (pendingUserMessages.Count > 0)
+        {
+            var msg = pendingUserMessages.Dequeue();
+            try
+            {
+                socket.EmitAsync("send_chat_message", new { message = msg });
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[GroupChatManager] Failed to flush queued message: {ex.Message}");
+            }
+        }
+    }
+
     private void RaiseOrApplyNPCResponse(string npcRole, string responseText)
     {
         if (PhotonNetwork.IsConnected && PhotonNetwork.InRoom && isPhotonRoomReady)
         {
-            object[] content = new object[] { npcRole, responseText };
-            PhotonNetwork.RaiseEvent(NPC_RESPONSE_EVENT, content,
-                new RaiseEventOptions { Receivers = ReceiverGroup.All },
-                SendOptions.SendReliable);
+            if (isLastSender)
+            {
+                isLastSender = false;
+                object[] content = new object[] { npcRole, responseText };
+                PhotonNetwork.RaiseEvent(NPC_RESPONSE_EVENT, content,
+                    new RaiseEventOptions { Receivers = ReceiverGroup.All },
+                    SendOptions.SendReliable);
+            }
             return;
         }
 
@@ -171,10 +220,13 @@ public class GroupChatManager : MonoBehaviour, IOnEventCallback
     {
         if (PhotonNetwork.IsConnected && PhotonNetwork.InRoom && isPhotonRoomReady)
         {
-            object[] content = new object[] { npcRole, isTyping };
-            PhotonNetwork.RaiseEvent(NPC_TYPING_EVENT, content,
-                new RaiseEventOptions { Receivers = ReceiverGroup.All },
-                SendOptions.SendReliable);
+            if (isLastSender)
+            {
+                object[] content = new object[] { npcRole, isTyping };
+                PhotonNetwork.RaiseEvent(NPC_TYPING_EVENT, content,
+                    new RaiseEventOptions { Receivers = ReceiverGroup.All },
+                    SendOptions.SendReliable);
+            }
             return;
         }
 
@@ -244,9 +296,7 @@ public class GroupChatManager : MonoBehaviour, IOnEventCallback
         }
 
         currentNpcRole = npcRole;
-        string resolvedUserName = (ParticipantManager.Instance != null && ParticipantManager.Instance.IsSetupComplete)
-            ? ParticipantManager.Instance.ParticipantId
-            : userName;
+        string resolvedUserName = userName;
 
         socket.EmitAsync("join", new
         {
@@ -274,12 +324,14 @@ public class GroupChatManager : MonoBehaviour, IOnEventCallback
     {
         if (!isInRoom)
         {
-            Debug.LogWarning("[GroupChatManager] Cannot send message — not in a room");
+            Debug.LogWarning("[GroupChatManager] Not in a room; queuing message until joined");
+            pendingUserMessages.Enqueue(message);
             return;
         }
 
         try
         {
+            isLastSender = true;
             socket.EmitAsync("send_chat_message", new { message });
         }
         catch (Exception ex)
@@ -296,30 +348,16 @@ public class GroupChatManager : MonoBehaviour, IOnEventCallback
 
     private void SaveChatHistory()
     {
-        if (chatHistory.Count == 0) return;
+        if (chatHistory.Count == 0 || chatLogPath == null) return;
 
-        string groupName = (ParticipantManager.Instance != null && ParticipantManager.Instance.IsSetupComplete)
-            ? $"Group_{ParticipantManager.Instance.GroupNumber}"
-            : "Unknown_Group";
-
-        string fileName = $"chat_history_{groupName}_{DateTime.Now:yyyyMMdd_HHmmss}.txt";
-        string filePath = Path.Combine(Application.persistentDataPath, fileName);
-
-        var sb = new StringBuilder();
-        sb.AppendLine($"Chat History - {groupName}");
-        sb.AppendLine($"Generated at: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-        sb.AppendLine("=".PadRight(50, '='));
-        sb.AppendLine();
-
-        foreach (var msg in chatHistory)
+        var options = new System.Text.Json.JsonSerializerOptions
         {
-            sb.AppendLine($"[{msg.Timestamp:HH:mm:ss}] {msg.Type.ToUpper()}: {msg.Sender}");
-            sb.AppendLine($"{msg.Message}");
-            sb.AppendLine();
-        }
-
-        File.WriteAllText(filePath, sb.ToString());
-        Debug.Log($"[GroupChatManager] Chat history saved to: {filePath}");
+            WriteIndented = true,
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        };
+        string json = System.Text.Json.JsonSerializer.Serialize(chatHistory, options);
+        File.WriteAllText(chatLogPath, json);
+        Debug.Log($"[GroupChatManager] Chat history saved to: {chatLogPath}");
     }
 
     void OnApplicationQuit()
